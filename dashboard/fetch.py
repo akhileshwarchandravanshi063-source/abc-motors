@@ -46,6 +46,13 @@ QUERIES = {
                   "s.net_sales_amount AS net, s.batch_id AS batch_id "
                   "FROM fact_sales s JOIN dim_date d ON s.date_key = d.date_key "
                   "JOIN dim_dealer dl ON s.dealer_key = dl.dealer_key JOIN dim_vehicle v ON s.vehicle_key = v.vehicle_key",
+    "counts": "SELECT 'Dim_Date' AS t, COUNT(*) AS n, SUM(CASE WHEN CAST(is_inferred AS varchar) IN ('true','1') THEN 1 ELSE 0 END) AS inferred FROM dim_date "
+              "UNION ALL SELECT 'Dim_Vehicle', COUNT(*), SUM(CASE WHEN CAST(is_inferred AS varchar) IN ('true','1') THEN 1 ELSE 0 END) FROM dim_vehicle "
+              "UNION ALL SELECT 'Dim_Plant', COUNT(*), SUM(CASE WHEN CAST(is_inferred AS varchar) IN ('true','1') THEN 1 ELSE 0 END) FROM dim_plant "
+              "UNION ALL SELECT 'Dim_Dealer', COUNT(*), SUM(CASE WHEN CAST(is_inferred AS varchar) IN ('true','1') THEN 1 ELSE 0 END) FROM dim_dealer "
+              "UNION ALL SELECT 'Dim_Defect', COUNT(*), SUM(CASE WHEN CAST(is_inferred AS varchar) IN ('true','1') THEN 1 ELSE 0 END) FROM dim_defect "
+              "UNION ALL SELECT 'Fact_Production', COUNT(*), NULL FROM fact_production "
+              "UNION ALL SELECT 'Fact_Sales', COUNT(*), NULL FROM fact_sales",
     "lead_vin": "SELECT vin, model_code, CAST(completed_on AS varchar) AS completed_on, "
                 "CAST(sold_on AS varchar) AS sold_on, lead_time_days FROM v_lead_time_by_vin",
 }

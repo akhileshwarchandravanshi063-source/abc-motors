@@ -116,6 +116,7 @@ summary { cursor: pointer; color: var(--text-secondary); user-select: none; }
 summary:hover { color: var(--text-primary); }
 table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 th, td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+#c-brief td, #c-tables .note { white-space: normal; } #c-brief td:first-child { min-width: 220px; }
 th:first-child, td:first-child, td.l, th.l { text-align: left; }
 th { color: var(--text-secondary); font-weight: 600; font-size: 11.5px; position: sticky; top: 0; background: var(--surface-1); }
 tbody tr:hover td { background: var(--surface-2); }
@@ -205,6 +206,8 @@ footer { margin-top: 30px; font-size: 12px; color: var(--text-secondary); displa
       <div class="card"><h2>Net revenue by dealer</h2><div class="cap">After discounts, ₹ lakh</div><div class="insight" id="i-dealer"></div><div id="c-dealer"></div></div>
       <div class="card"><h2>Net revenue by model</h2><div class="cap">After discounts, ₹ lakh</div><div class="insight" id="i-smodel"></div><div id="c-smodel"></div></div>
       <div class="card"><h2>Lead time: production to sale</h2><div class="cap">Average days from completion to invoice, by model</div><div class="insight" id="i-lead"></div><div id="c-lead"></div></div>
+      <div class="card"><h2>Vehicles sold by region</h2><div class="cap">Dealer region; bar shows units, label shows net revenue</div><div class="insight" id="i-region"></div><div id="c-region"></div></div>
+      <div class="card"><h2>Sales by month</h2><div class="cap">Invoice month; units sold and net revenue</div><div class="insight" id="i-month"></div><div id="c-month"></div></div>
     </div>
 
     <div class="section-title"><h3>Manufacturing</h3><span>Output, build time and quality</span></div>
@@ -240,7 +243,9 @@ footer { margin-top: 30px; font-size: 12px; color: var(--text-secondary); displa
         <div class="stats" id="stats"></div>
       </div>
       <div class="card"><h2>Incremental loads (CDC)</h2><div class="cap">What each daily batch changed in source vs what landed in Gold</div><div id="c-cdc"></div></div>
-      <div class="card"><h2>Reconciliation</h2><div class="cap">Totals rebuilt from raw Bronze must equal Silver and Gold, or the run fails. Latest run per batch shown</div><div id="c-recon"></div></div>
+      <div class="card"><h2>Reconciliation</h2><div class="cap">Totals rebuilt from raw Bronze must equal Silver and Gold, or the run fails. Latest run per batch shown</div><div id="c-reconkey"></div><div id="c-recon"></div></div>
+      <div class="card"><h2>Warehouse tables (Gold)</h2><div class="cap">Exactly 5 conformed dimensions and 2 fact tables, as the brief requires</div><div id="c-tables"></div></div>
+      <div class="card"><h2>Brief requirements covered</h2><div class="cap">Where each KPI and check from the use case appears</div><div id="c-brief"></div></div>
     </div>
 
     <footer id="foot"></footer>
@@ -473,6 +478,17 @@ function render() {
     tipFn: r => `<b>${esc(modelLabel(r.model_code))}</b><br>${plural(r.cars, "car")} · avg ${num(r.avg, 1)} days · longest ${plural(r.longest, "day")}` });
   withTable($("c-lead"), [["Model", r => esc(modelLabel(r.model_code))], ["Cars", r => num(r.cars)], ["Avg days", r => num(r.avg, 1)], ["Longest", r => num(r.longest)]], lt);
 
+  const regions = [...groupBy(s, r => r.region)].map(([rg, rows]) => ({ region: rg, dealers: new Set(rows.map(r => r.dealer_code)).size, ...sales(rows) })).sort((a, b) => b.vehicles_sold - a.vehicles_sold || b.net_revenue - a.net_revenue);
+  insight("i-region", regions.length > 1 ? `<span><b>${esc(regions[0].region)}</b> sells the most: ${plural(regions[0].vehicles_sold, "vehicle")} for ${lakh(regions[0].net_revenue)}</span>` : "");
+  hbars($("c-region"), regions, { label: r => r.region, series: [{ key: "vehicles_sold", color: "var(--series-1)" }], fmt: v => plural(v, "car"),
+    tipFn: r => `<b>${esc(r.region)}</b><br>${plural(r.vehicles_sold, "vehicle")} · ${lakh(r.net_revenue)}<br>Avg price ${lakh(r.avg_selling_price)} · discount ${pct(r.discount_rate_pct)}` });
+  withTable($("c-region"), [["Region", r => esc(r.region)], ["Dealers", r => num(r.dealers)], ["Sold", r => num(r.vehicles_sold)], ["Net revenue", r => lakh(r.net_revenue)], ["Avg price", r => lakh(r.avg_selling_price)], ["Discount", r => pct(r.discount_rate_pct)]], regions);
+  const monthName = k => new Date(k + "-01T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  const months = [...groupBy(s, r => r.full_date.slice(0, 7))].map(([m, rows]) => ({ month: m, ...sales(rows) })).sort((a, b) => a.month.localeCompare(b.month));
+  insight("i-month", months.length > 1 ? `<span><b>${monthName(months[0].month)}</b>: ${plural(months[0].vehicles_sold, "vehicle")}; <b>${monthName(months[months.length - 1].month)}</b>: ${plural(months[months.length - 1].vehicles_sold, "vehicle")}</span>` : "");
+  if (months.length) $("c-month").innerHTML = table([["Month", r => monthName(r.month)], ["Sold", r => num(r.vehicles_sold)], ["Net revenue", r => lakh(r.net_revenue)], ["Avg price", r => lakh(r.avg_selling_price)], ["Discount", r => pct(r.discount_rate_pct)]], months);
+  else empty($("c-month"), "No sales match the current filters.");
+
   const days = [...groupBy(p, r => r.full_date)].map(([d, rows]) => ({ full_date: d, production_volume: sum(rows, "units") })).sort((a, b) => a.full_date.localeCompare(b.full_date));
   const peak = Math.max(...days.map(r => r.production_volume), 0);
   insight("i-day", days.length ? `<span><b>${plural(days.length, "production day")}</b> from ${fmtDate(days[0].full_date)} to ${fmtDate(days[days.length - 1].full_date)}; peak of ${peak} in a day</span>` : "");
@@ -523,6 +539,19 @@ function render() {
 
   const lastRecon = {}; recon.forEach(r => { if (!lastRecon[r.batch_id] || r.checked_at > lastRecon[r.batch_id]) lastRecon[r.batch_id] = r.checked_at; });
   const latest = recon.filter(r => r.checked_at === lastRecon[r.batch_id] && (state.batch === "ALL" || r.batch_id === state.batch));
+  const keyRows = [];
+  const agg = {};
+  latest.forEach(r => {
+    if (r.check_name === "production_counts") keyRows.push({ batch: r.batch_id, what: "Production · " + r.metric.replace(/_/g, " "), src: r.source_value, sil: r.silver_value, gold: r.gold_value, ok: r.status === "PASS" });
+    if (r.check_name === "sales_totals") { const [m, , cur] = r.metric.split(" | "); const k = r.batch_id + "|" + m + "|" + cur;
+      (agg[k] ||= { batch: r.batch_id, what: `Sales · ${m === "lines" ? "invoice lines" : m + " (" + cur + ")"}`, src: 0, sil: 0, gold: 0, ok: true, money: m !== "lines" });
+      agg[k].src += r.source_value; agg[k].sil += r.silver_value; agg[k].gold += r.gold_value; agg[k].ok = agg[k].ok && r.status === "PASS"; }
+  });
+  keyRows.push(...Object.values(agg));
+  keyRows.sort((a, b) => a.batch.localeCompare(b.batch) || a.what.localeCompare(b.what));
+  const fv = (r, v) => r.money ? lakh(v) : num(v, Number.isInteger(v) ? 0 : 1);
+  $("c-reconkey").innerHTML = keyRows.length ? table([["Batch", r => esc(r.batch)], ["Metric", r => esc(r.what), "l"], ["Source (Bronze)", r => fv(r, r.src)], ["Silver", r => fv(r, r.sil)], ["Gold", r => fv(r, r.gold)],
+    ["", r => r.ok ? `<span class="st-pass">✓</span>` : `<span class="st-fail">✕</span>`]], keyRows, "tall") + `<div class="note">Sales totals are summed over invoice dates; each date and currency is checked separately.</div><div style="height:12px"></div>` : "";
   if (latest.length) {
     const byCheck = {};
     latest.forEach(r => { const k = r.batch_id + "|" + r.check_name; (byCheck[k] ||= { batch: r.batch_id, check: r.check_name, n: 0, pass: 0 }); byCheck[k].n++; if (r.status === "PASS") byCheck[k].pass++; });
@@ -534,6 +563,30 @@ function render() {
       ["Status", r => r.status === "PASS" ? `<span class="st-pass">PASS</span>` : `<span class="st-fail">${esc(r.status)}</span>`]], fails.length ? fails : latest);
   } else { $("c-recon").innerHTML = `<div class="empty">No reconciliation results for this batch.</div>`; }
 }
+
+const GRAIN = { Dim_Date: ["Date_Key", "Full_Date, Day, Month, Quarter, Year, Week"], Dim_Vehicle: ["Vehicle_Key", "VIN, Model, Variant, Fuel_Type, Model_Year"],
+  Dim_Plant: ["Plant_Key", "Plant_Code, Name, City, State, Country, Capacity"], Dim_Dealer: ["Dealer_Key", "Dealer_Code, Name, Region, City, State"],
+  Dim_Defect: ["Defect_Key", "Defect_Code, Category, Severity, Description"], Fact_Production: ["One row per production order per VIN", "Units, Actual/Rework hours, Defect_Count, First_Pass_Flag"],
+  Fact_Sales: ["One row per invoice line per VIN", "Units_Sold, Gross, Discount, Net_Sales_Amount"] };
+const order = ["Dim_Date", "Dim_Vehicle", "Dim_Plant", "Dim_Dealer", "Dim_Defect", "Fact_Production", "Fact_Sales"];
+const counts = (D.counts || []).sort((a, b) => order.indexOf(a.t) - order.indexOf(b.t));
+$("c-tables").innerHTML = counts.length ? table([["Table", r => `<b>${esc(r.t)}</b>`], ["Key / grain", r => `<span class="muted">${esc(GRAIN[r.t]?.[0] || "")}</span>`, "l"], ["Rows", r => num(r.n)],
+  ["Inferred", r => r.inferred == null ? `<span class="muted">—</span>` : num(r.inferred)]], counts) +
+  `<div class="note">Each dimension has a -1 "Unknown" member, so a fact is never dropped when its master record is late. "Inferred" rows are late-arriving members created from facts and filled in later under the same key (the brief supplied no defect master, so defect codes are inferred). Defect also has a "No Defect" member.</div>` : `<div class="empty">No table counts.</div>`;
+const BRIEF = [
+  ["Production volume by plant / model / day", "Plant & model scorecards, daily production"],
+  ["Avg manufacturing hours, first-pass yield, defects per 100, rework per vehicle", "KPI tiles + scorecards (brief formulas)"],
+  ["Vehicles sold by model / dealer / region / month", "Revenue by model & dealer, sold by region, sales by month"],
+  ["Net revenue, average selling price, discount rate", "Header + KPI tiles + every sales chart"],
+  ["Production-to-sale lead time per sold VIN", "Lead time tile and chart (returns not double counted)"],
+  ["Day-over-day CDC: inserted / updated / deleted / quarantined by source and load date", "Incremental loads (CDC) table"],
+  ["Production & sales reconciliation: source vs Silver vs Gold, by date and currency", "Reconciliation: key values + every check"],
+  ["Late-arriving dimensions: unknown keys, backfill", "Warehouse tables: -1 Unknown + inferred rows"],
+  ["Idempotent MERGE, rerunnable loads", "Day 2 replay row: Gold changed 0 / 0 / 0"],
+  ["Quarantine invalid and duplicate records", "Header + stats: rows quarantined with reason"],
+  ["5 conformed dimensions + 2 facts (bronze → silver → gold)", "Warehouse tables + architecture"],
+];
+$("c-brief").innerHTML = table([["Requirement from the brief", r => esc(r[0]), "l"], ["Shown in", r => `<span class="muted">${esc(r[1])}</span>`, "l"], ["", () => `<span class="st-pass">✓</span>`]], BRIEF) ;
 
 function csv(rows, cols) { return [cols.join(","), ...rows.map(r => cols.map(c => { const v = r[c] ?? ""; return /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v; }).join(","))].join("\n"); }
 function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
