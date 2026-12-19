@@ -32,6 +32,22 @@ QUERIES = {
     "cdc": "SELECT * FROM cdc_daily ORDER BY load_ts",
     "quarantine": "SELECT error_reason, COUNT(*) AS rows_quarantined FROM quarantine "
                   "GROUP BY error_reason ORDER BY 2 DESC",
+    "prod_rows": "SELECT CAST(d.full_date AS varchar) AS full_date, p.plant_code AS plant_code, p.plant_name AS plant_name, "
+                 "p.city AS city, v.vin AS vin, v.model_code AS model_code, v.model_name AS model_name, "
+                 "f.units_produced AS units, f.actual_hours AS hours, f.rework_hours AS rework, "
+                 "f.defect_count AS defects, f.first_pass_flag AS fpf, f.batch_id AS batch_id, "
+                 "q.defect_code AS defect_code, q.defect_category AS defect_category "
+                 "FROM fact_production f JOIN dim_date d ON f.date_key = d.date_key "
+                 "JOIN dim_plant p ON f.plant_key = p.plant_key JOIN dim_vehicle v ON f.vehicle_key = v.vehicle_key "
+                 "JOIN dim_defect q ON f.defect_key = q.defect_key",
+    "sales_rows": "SELECT CAST(d.full_date AS varchar) AS full_date, dl.dealer_code AS dealer_code, dl.dealer_name AS dealer_name, "
+                  "dl.region AS region, dl.city AS city, v.vin AS vin, v.model_code AS model_code, v.model_name AS model_name, "
+                  "s.units_sold AS units, s.gross_amount AS gross, s.discount_amount AS discount, "
+                  "s.net_sales_amount AS net, s.batch_id AS batch_id "
+                  "FROM fact_sales s JOIN dim_date d ON s.date_key = d.date_key "
+                  "JOIN dim_dealer dl ON s.dealer_key = dl.dealer_key JOIN dim_vehicle v ON s.vehicle_key = v.vehicle_key",
+    "lead_vin": "SELECT vin, model_code, CAST(completed_on AS varchar) AS completed_on, "
+                "CAST(sold_on AS varchar) AS sold_on, lead_time_days FROM v_lead_time_by_vin",
 }
 
 athena = boto3.client("athena", region_name=REGION)
