@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+infra/build/
+.terraform/
+*.tfstate*
+*.tfvars
+.env
+.DS_Store
+spark-warehouse/
+metastore_db/
+derby.log
+*.tfplan

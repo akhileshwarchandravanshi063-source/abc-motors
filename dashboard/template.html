@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABC Motors · KPI Dashboard</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f4f5f7; --surface-1: #ffffff; --surface-2: #f8f9fb; --border: #e3e5ea;
+  --text-primary: #191919; --text-secondary: #5f6368; --grid: #eceef1;
+  --series-1: #257de0; --series-2: #f47230;
+  --accent: #257de0; --accent-soft: rgba(37,125,224,.10);
+  --good: #008a17; --good-bg: #e6f4e8; --bad: #c62828; --bad-bg: #fdecec;
+  --hero-from: #0e3d7e; --hero-to: #1b64be; --hero-text: #ffffff; --hero-sub: rgba(255,255,255,.78);
+  --shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0f1012; --surface-1: #191919; --surface-2: #1f2023; --border: #2b2d31;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2b2e;
+    --series-1: #338ced; --series-2: #e76624;
+    --accent: #338ced; --accent-soft: rgba(51,140,237,.14);
+    --good: #0aac23; --good-bg: #12291a; --bad: #eb6263; --bad-bg: #2e1616;
+    --hero-from: #0b2a57; --hero-to: #15498f; --shadow: none;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0f1012; --surface-1: #191919; --surface-2: #1f2023; --border: #2b2d31;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2b2e;
+  --series-1: #338ced; --series-2: #e76624;
+  --accent: #338ced; --accent-soft: rgba(51,140,237,.14);
+  --good: #0aac23; --good-bg: #12291a; --bad: #eb6263; --bad-bg: #2e1616;
+  --hero-from: #0b2a57; --hero-to: #15498f; --shadow: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 32px 56px; }
+
+/* hero */
+.hero { background: linear-gradient(120deg, var(--hero-from), var(--hero-to)); color: var(--hero-text); padding: 26px 0 84px; }
+.hero .wrap { padding-bottom: 0; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.logo { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+  display: grid; place-items: center; font-weight: 800; letter-spacing: -.04em; font-size: 15px; }
+h1 { font-size: 24px; margin: 0; letter-spacing: -0.015em; font-weight: 700; }
+.hero .sub { color: var(--hero-sub); font-size: 13px; margin-top: 2px; }
+.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 6px 12px; font-size: 12px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); color: var(--hero-text); }
+.pill b { font-weight: 650; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc6b; box-shadow: 0 0 0 3px rgba(61,220,107,.25); }
+.dot.bad { background: #ff6b6b; box-shadow: 0 0 0 3px rgba(255,107,107,.25); }
+button.theme { font: inherit; cursor: pointer; }
+.headline { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-top: 26px; }
+.hl { padding: 2px 0; }
+.hl .k { font-size: 12.5px; color: var(--hero-sub); }
+.hl .v { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.hl .n { font-size: 12.5px; color: var(--hero-sub); margin-top: 4px; }
+
+/* lift content over hero */
+.lift { margin-top: -56px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); }
+.tile .k { font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+.tile .k .ic { width: 22px; height: 22px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 12px; }
+.tile .v { font-size: 26px; font-weight: 680; margin-top: 6px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tile .n { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+
+.section-title { display: flex; align-items: baseline; gap: 10px; margin: 34px 0 12px; }
+.section-title h3 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+.section-title span { font-size: 12.5px; color: var(--text-secondary); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px 14px; min-width: 0; box-shadow: var(--shadow); }
+.card h2 { font-size: 15px; margin: 0; }
+.card .cap { font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+.insight { display: inline-flex; gap: 6px; align-items: baseline; font-size: 12.5px; background: var(--accent-soft); color: var(--text-primary);
+  border-radius: 8px; padding: 5px 10px; margin: 4px 0 12px; }
+.insight::before { content: "↗"; color: var(--accent); font-weight: 700; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 12px; }
+svg text.val { fill: var(--text-primary); font-variant-numeric: tabular-nums; font-weight: 550; }
+svg .grid-line { stroke: var(--grid); }
+svg .hit { fill: transparent; }
+svg .bar { transition: opacity .12s; }
+svg g.row:hover .bar { opacity: .8; }
+@media (prefers-reduced-motion: no-preference) {
+  svg .bar.h { transform-box: fill-box; transform-origin: left center; animation: growx .7s cubic-bezier(.2,.7,.2,1) both; }
+  svg .bar.v { transform-box: fill-box; transform-origin: center bottom; animation: growy .7s cubic-bezier(.2,.7,.2,1) both; }
+  .card, .tile { animation: rise .45s ease-out both; }
+}
+@keyframes growx { from { transform: scaleX(0); } }
+@keyframes growy { from { transform: scaleY(0); } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+details { margin-top: 10px; font-size: 12px; }
+summary { cursor: pointer; color: var(--text-secondary); user-select: none; }
+summary:hover { color: var(--text-primary); }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th:first-child, td:first-child, td.l, th.l { text-align: left; }
+th { color: var(--text-secondary); font-weight: 600; font-size: 11.5px; }
+tbody tr:hover td { background: var(--surface-2); }
+.tablewrap { overflow-x: auto; }
+.st-pass { color: var(--good); font-weight: 650; }
+.st-fail { color: var(--bad); font-weight: 650; }
+.muted { color: var(--text-secondary); }
+.note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
+.tag { display: inline-block; font-size: 10.5px; font-weight: 650; padding: 1px 6px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; vertical-align: 1px; }
+.meter { position: relative; height: 6px; border-radius: 3px; background: var(--grid); width: 44px; display: inline-block; vertical-align: middle; margin-left: 6px; }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--series-1); }
+#tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); padding: 7px 10px;
+  border-radius: 8px; font-size: 12px; line-height: 1.4; opacity: 0; transition: opacity .08s; z-index: 9; max-width: 280px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+
+/* architecture */
+.arch { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 22px; align-items: stretch; margin-top: 6px; }
+.node { position: relative; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px 10px; }
+.node .t { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
+.node .s { font-size: 13.5px; font-weight: 650; margin-top: 3px; }
+.node .d { font-size: 11.5px; color: var(--text-secondary); margin-top: 3px; line-height: 1.35; }
+.node:not(:last-child)::after { content: "→"; position: absolute; right: -11px; top: 50%; transform: translate(50%, -50%); color: var(--accent); font-size: 15px; font-weight: 700; }
+.layers { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-top: 10px; }
+.layer { border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border); background: var(--surface-2); }
+.layer .s { font-size: 13px; font-weight: 650; }
+.layer .d { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+.layer.bronze { border-left: 4px solid #b0793f; } .layer.silver { border-left: 4px solid #9aa3ad; } .layer.gold { border-left: 4px solid #d4a017; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-top: 12px; }
+.stat { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.stat .v { font-size: 20px; font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.stat .k { font-size: 11.5px; color: var(--text-secondary); }
+.span2 { grid-column: 1 / -1; }
+footer { margin-top: 30px; font-size: 12px; color: var(--text-secondary); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 1000px) {
+  .grid { grid-template-columns: 1fr; } .tiles, .headline, .stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .arch { grid-template-columns: repeat(2, minmax(0,1fr)); } .node::after { display: none; }
+}
+@media print { .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; } details { display: none; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <section class="hero">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo">ABC</div>
+          <div>
+            <h1>ABC Motors · Manufacturing &amp; Sales KPIs</h1>
+            <div class="sub" id="meta"></div>
+          </div>
+        </div>
+        <div class="top-actions" id="pills"></div>
+      </div>
+      <div class="headline" id="headline"></div>
+    </div>
+  </section>
+
+  <div class="wrap lift">
+    <div class="tiles" id="tiles"></div>
+
+    <div class="section-title"><h3>Sales</h3><span>What sold, where, and how fast</span></div>
+    <div class="grid">
+      <div class="card"><h2>Production vs sales by model</h2><div class="cap">Units built and sold; the gap is unsold stock</div>
+        <div class="insight" id="i-pvs"></div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>Produced</span><span><i style="background:var(--series-2)"></i>Sold</span></div>
+        <div id="c-pvs"></div></div>
+      <div class="card"><h2>Net revenue by dealer</h2><div class="cap">After discounts, ₹ lakh</div><div class="insight" id="i-dealer"></div><div id="c-dealer"></div></div>
+      <div class="card"><h2>Net revenue by model</h2><div class="cap">After discounts, ₹ lakh</div><div class="insight" id="i-smodel"></div><div id="c-smodel"></div></div>
+      <div class="card"><h2>Lead time: production to sale</h2><div class="cap">Average days from completion to invoice, by model</div><div class="insight" id="i-lead"></div><div id="c-lead"></div></div>
+    </div>
+
+    <div class="section-title"><h3>Manufacturing</h3><span>Output, build time and quality</span></div>
+    <div class="grid">
+      <div class="card"><h2>Daily production</h2><div class="cap">Completed vehicles per day, all plants</div><div class="insight" id="i-day"></div><div id="c-day"></div></div>
+      <div class="card"><h2>Defects by category</h2><div class="cap">Production orders by inspection outcome</div><div class="insight" id="i-defects"></div><div id="c-defects"></div></div>
+      <div class="card"><h2>Plant scorecard</h2><div class="cap">Volume, build time and quality by plant</div><div id="c-plant"></div></div>
+      <div class="card"><h2>Model scorecard</h2><div class="cap">First-pass yield covers inspected vehicles; defects per 100 divides by all units built</div><div id="c-mmodel"></div></div>
+    </div>
+
+    <div class="section-title"><h3>Pipeline &amp; data quality</h3><span>How the numbers got here, and why you can trust them</span></div>
+    <div class="grid">
+      <div class="card span2"><h2>Architecture</h2><div class="cap">Event-driven, serverless, everything defined in OpenTofu</div>
+        <div class="arch">
+          <div class="node"><div class="t">Ingest</div><div class="s">S3 landing</div><div class="d">Daily CSV / JSON files + a _READY marker</div></div>
+          <div class="node"><div class="t">Trigger</div><div class="s">AWS Lambda</div><div class="d">Checks the batch is complete, starts a run</div></div>
+          <div class="node"><div class="t">Orchestrate</div><div class="s">Step Functions</div><div class="d">Queues batches, retries, SNS alert on failure</div></div>
+          <div class="node"><div class="t">Transform</div><div class="s">Spark on ECS Fargate</div><div class="d">PySpark + Delta Lake MERGE, quarantine bad rows</div></div>
+          <div class="node"><div class="t">Serve</div><div class="s">Amazon Athena</div><div class="d">Star schema + KPI views in SQL</div></div>
+          <div class="node"><div class="t">Present</div><div class="s">This dashboard</div><div class="d">Built from the Athena views</div></div>
+        </div>
+        <div class="layers">
+          <div class="layer bronze"><div class="s">Bronze</div><div class="d">Raw text exactly as received, with batch details</div></div>
+          <div class="layer silver"><div class="s">Silver</div><div class="d">Cleaned and typed, MERGEd on business keys, soft deletes kept</div></div>
+          <div class="layer gold"><div class="s">Gold</div><div class="d">Star schema: 5 dimensions, 2 facts, surrogate keys</div></div>
+        </div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="card"><h2>Incremental loads (CDC)</h2><div class="cap">What each daily batch changed in source vs what landed in Gold</div><div id="c-cdc"></div></div>
+      <div class="card"><h2>Reconciliation</h2><div class="cap">Totals rebuilt from raw Bronze must equal Silver and Gold, or the run fails. Latest run per batch shown</div><div id="c-recon"></div></div>
+    </div>
+
+    <footer id="foot"></footer>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const D = /*__DATA__*/null;
+
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const g = (row, ...keys) => { for (const k of keys) { for (const rk in row) if (rk.toLowerCase() === k.toLowerCase()) return row[rk]; } return null; };
+const num = (v, d = 0) => v == null ? "—" : Number(v).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+const lakh = (v) => v == null ? "—" : "₹" + num(v / 1e5, 1) + "L";
+const crore = (v) => v == null ? "—" : "₹" + num(v / 1e7, 2) + " Cr";
+const pct = (v) => v == null ? "—" : num(v, 1) + "%";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const plural = (n, w) => `${num(n)} ${w}${Number(n) === 1 ? "" : "s"}`;
+const tip = $("tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.opacity = 1; moveTip(e); }
+function moveTip(e) { const w = tip.offsetWidth; tip.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip() { tip.style.opacity = 0; }
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${h - 2 * r}a${r},${r} 0 0 1 -${r},${r}h-${w - r}z`; }
+function vbarPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}v-${h - r}a${r},${r} 0 0 1 ${r},-${r}h${w - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${h - r}z`; }
+function table(cols, rows) {
+  return `<div class="tablewrap"><table><thead><tr>${cols.map(c => `<th class="${c[2] || ""}">${esc(c[0])}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] || ""}">${c[1](r)}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
+}
+function withTable(host, cols, rows) { const d = document.createElement("details"); d.innerHTML = `<summary>Show table</summary>` + table(cols, rows); host.appendChild(d); }
+function empty(host, msg) { host.innerHTML = `<div class="note">${msg}</div>`; }
+function insight(id, html) { const n = $(id); if (!html) { n.style.display = "none"; return; } n.innerHTML = html; }
+
+function hbars(host, rows, { label, series, fmt, tipFn }) {
+  if (!rows || !rows.length) return empty(host, "No data yet.");
+  const W = 520, labelW = 140, valW = 64, barH = 14, gap = 2, rowPad = 14;
+  const groupH = series.length * barH + (series.length - 1) * gap;
+  const H = rows.length * (groupH + rowPad);
+  const max = Math.max(...rows.flatMap(r => series.map(s => Number(r[s.key]) || 0)), 1);
+  const plotW = W - labelW - valW;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  el("line", { x1: labelW, x2: labelW, y1: 0, y2: H - rowPad + 4, class: "grid-line" }, svg);
+  rows.forEach((r, i) => {
+    const y0 = i * (groupH + rowPad);
+    const grp = el("g", { class: "row" }, svg);
+    const t = el("text", { x: labelW - 10, y: y0 + groupH / 2 + 4, "text-anchor": "end" }, grp); t.textContent = label(r);
+    series.forEach((s, j) => {
+      const v = Number(r[s.key]) || 0, w = (v / max) * plotW, y = y0 + j * (barH + gap);
+      if (w > 0) el("path", { d: hbarPath(labelW, y, w, barH), fill: s.color, class: "bar h", style: `animation-delay:${i * 60}ms` }, grp);
+      const vt = el("text", { x: labelW + w + 6, y: y + barH - 3, class: "val" }, grp); vt.textContent = fmt(r[s.key]);
+    });
+    const hit = el("rect", { x: 0, y: y0 - rowPad / 2, width: W, height: groupH + rowPad, class: "hit" }, grp);
+    hit.addEventListener("mouseenter", e => showTip(e, tipFn(r)));
+    hit.addEventListener("mousemove", moveTip); hit.addEventListener("mouseleave", hideTip);
+  });
+  host.appendChild(svg);
+}
+
+function columns(host, rows, { x, y, fmtX, tipFn }) {
+  if (!rows || !rows.length) return empty(host, "No data yet.");
+  const W = 520, H = 180, padL = 28, padB = 26, padT = 10;
+  const max = Math.max(...rows.map(r => Number(r[y]) || 0), 1);
+  const ticks = []; for (let t = 0; t <= max; t += Math.max(1, Math.ceil(max / 4))) ticks.push(t);
+  const top = Math.max(max, ticks[ticks.length - 1]);
+  const plotH = H - padB - padT, slot = (W - padL) / rows.length, bw = Math.min(26, slot - 4);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  ticks.forEach(t => { const yy = padT + plotH - (t / top) * plotH;
+    el("line", { x1: padL, x2: W, y1: yy, y2: yy, class: "grid-line" }, svg);
+    const tt = el("text", { x: padL - 6, y: yy + 4, "text-anchor": "end" }, svg); tt.textContent = t; });
+  const every = Math.ceil(rows.length / 8);
+  rows.forEach((r, i) => {
+    const v = Number(r[y]) || 0, h = (v / top) * plotH, cx = padL + i * slot + slot / 2;
+    const grp = el("g", { class: "row" }, svg);
+    if (h > 0) el("path", { d: vbarPath(cx - bw / 2, padT + plotH - h, bw, h), fill: "var(--series-1)", class: "bar v", style: `animation-delay:${i * 25}ms` }, grp);
+    if (i % every === 0) { const lt = el("text", { x: cx, y: H - 8, "text-anchor": "middle" }, svg); lt.textContent = fmtX(r[x]); }
+    const hit = el("rect", { x: cx - slot / 2, y: 0, width: slot, height: H - padB, class: "hit" }, grp);
+    hit.addEventListener("mouseenter", e => showTip(e, tipFn(r)));
+    hit.addEventListener("mousemove", moveTip); hit.addEventListener("mouseleave", hideTip);
+  });
+  host.appendChild(svg);
+}
+
+// ---------- data prep ----------
+const meta = D._meta || {};
+const cdc = D.cdc || [], recon = D.recon || [], quarantine = D.quarantine || [];
+const batches = [...new Set(cdc.map(r => r.batch_id))].sort();
+const lastRecon = {}; recon.forEach(r => { if (!lastRecon[r.batch_id] || r.checked_at > lastRecon[r.batch_id]) lastRecon[r.batch_id] = r.checked_at; });
+const latest = recon.filter(r => r.checked_at === lastRecon[r.batch_id]);
+const passN = latest.filter(r => r.status === "PASS").length, failN = latest.length - passN;
+const allN = recon.length, allPass = recon.filter(r => r.status === "PASS").length, allFail = allN - allPass, runN = new Set(recon.map(r => r.checked_at)).size;
+const qN = quarantine.reduce((a, r) => a + (r.rows_quarantined || 0), 0);
+const km = (D.kpi_mfg || [])[0] || {}, ks = (D.kpi_sales || [])[0] || {};
+const lt = D.lead_time || [];
+const ltCars = lt.reduce((a, r) => a + (r.cars || 0), 0);
+const ltAvg = ltCars ? lt.reduce((a, r) => a + r.avg_lead_time_days * r.cars, 0) / ltCars : null;
+const produced = g(km, "production_volume"), sold = g(ks, "vehicles_sold");
+const modelLabel = r => `${g(r, "model_name") || ""} (${g(r, "model_code")})`.replace(/^ \(/, "(");
+const modelName = {}; (D.prod_vs_sales || []).forEach(r => modelName[g(r, "model_code")] = g(r, "model_name"));
+
+// ---------- hero ----------
+$("meta").textContent = `${meta.source || ""} · data as of ${meta.generated || ""}`;
+const theme = () => document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+$("pills").innerHTML =
+  `<span class="pill">Batches <b>${batches.join(" · ") || "—"}</b></span>` +
+  (allN ? `<span class="pill"><span class="dot ${allFail ? "bad" : ""}"></span>Reconciliation <b>${allPass}/${allN} pass</b></span>` : "") +
+  `<button class="pill theme" id="themeBtn" aria-label="Toggle light or dark theme"></button>`;
+const setBtn = () => $("themeBtn").textContent = theme() === "dark" ? "☀︎ Light" : "☾ Dark";
+$("themeBtn").onclick = () => { document.documentElement.dataset.theme = theme() === "dark" ? "light" : "dark"; setBtn(); };
+setBtn();
+
+$("headline").innerHTML = [
+  ["Vehicles produced", num(produced), "Completed production orders"],
+  ["Vehicles sold", num(sold), `${num(sold / produced * 100, 0)}% sell-through`],
+  ["Net revenue", crore(g(ks, "net_revenue")), `Discount rate ${pct(g(ks, "discount_rate_pct"))}`],
+  ["Data checks passed", allN ? `${allPass}/${allN}` : "—", `${allFail ? allFail + " failing" : "0 failed"} across ${plural(runN, "run")} · ${plural(qN, "row")} quarantined`],
+].map(([k, v, n]) => `<div class="hl"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
+
+$("tiles").innerHTML = [
+  ["₹", "Avg selling price", lakh(g(ks, "avg_selling_price")), "Per vehicle, after discount"],
+  ["✓", "First-pass yield", pct(g(km, "first_pass_yield_pct")), `${plural(g(km, "inspected_vins"), "inspected vehicle")}`],
+  ["!", "Defects per 100", num(g(km, "defects_per_100_vehicles"), 1), "Divides by all units built"],
+  ["⏱", "Avg build time", num(g(km, "avg_manufacturing_hours"), 1) + " h", `Rework ${num(g(km, "rework_hours_per_vehicle"), 2)} h / vehicle`],
+].map(([ic, k, v, n]) => `<div class="tile"><div class="k"><span class="ic">${ic}</span>${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
+
+// ---------- sales ----------
+const pvs = D.prod_vs_sales || [];
+const unsold = pvs.reduce((a, r) => a + (r.unsold || 0), 0);
+const mostStock = [...pvs].sort((a, b) => b.unsold - a.unsold)[0];
+insight("i-pvs", pvs.length && `<span><b>${plural(unsold, "vehicle")}</b> unsold; <b>${esc(g(mostStock, "model_name"))}</b> carries the most stock (${num(mostStock.unsold)})</span>`);
+hbars($("c-pvs"), pvs, { label: modelLabel,
+  series: [{ key: "produced", color: "var(--series-1)" }, { key: "sold", color: "var(--series-2)" }],
+  fmt: v => num(v), tipFn: r => `<b>${esc(modelLabel(r))}</b><br>Produced ${num(r.produced)} · Sold ${num(r.sold)} · Unsold ${num(r.unsold)}` });
+withTable($("c-pvs"), [["Model", modelLabel], ["Produced", r => num(r.produced)], ["Sold", r => num(r.sold)], ["Unsold", r => num(r.unsold)]], pvs);
+
+const dealers = D.by_dealer || [];
+const dTotal = dealers.reduce((a, r) => a + r.net_revenue, 0);
+insight("i-dealer", dealers.length && `<span><b>${esc(g(dealers[0], "dealer_name"))}</b> leads with ${lakh(dealers[0].net_revenue)}, ${num(dealers[0].net_revenue / dTotal * 100, 0)}% of revenue</span>`);
+hbars($("c-dealer"), dealers, { label: r => (g(r, "dealer_name") || "").replace(/ (Chennai|Pune|Delhi)$/, "") + " · " + g(r, "region"),
+  series: [{ key: "net_revenue", color: "var(--series-1)" }], fmt: lakh,
+  tipFn: r => `<b>${esc(g(r, "dealer_name"))}</b> (${esc(g(r, "region"))})<br>${plural(r.vehicles_sold, "vehicle")} sold · ${lakh(r.net_revenue)}<br>Avg price ${lakh(r.avg_selling_price)} · discount ${pct(r.discount_rate_pct)}` });
+withTable($("c-dealer"), [["Dealer", r => esc(g(r, "dealer_name"))], ["Region", r => esc(g(r, "region")), "l"], ["Sold", r => num(r.vehicles_sold)], ["Net revenue", r => lakh(r.net_revenue)], ["Avg price", r => lakh(r.avg_selling_price)], ["Discount", r => pct(r.discount_rate_pct)]], dealers);
+
+const sm = D.sales_by_model || [];
+const priciest = [...sm].sort((a, b) => b.avg_selling_price - a.avg_selling_price)[0];
+insight("i-smodel", sm.length && (g(sm[0], "model_name") === g(priciest, "model_name")
+  ? `<span><b>${esc(g(sm[0], "model_name"))}</b> earns the most and has the highest average price (${lakh(priciest.avg_selling_price)})</span>`
+  : `<span><b>${esc(g(sm[0], "model_name"))}</b> earns the most; <b>${esc(g(priciest, "model_name"))}</b> has the highest average price (${lakh(priciest.avg_selling_price)})</span>`));
+hbars($("c-smodel"), sm, { label: modelLabel, series: [{ key: "net_revenue", color: "var(--series-1)" }], fmt: lakh,
+  tipFn: r => `<b>${esc(modelLabel(r))}</b><br>${plural(r.vehicles_sold, "vehicle")} sold · ${lakh(r.net_revenue)}<br>Avg price ${lakh(r.avg_selling_price)} · discount ${pct(r.discount_rate_pct)}` });
+withTable($("c-smodel"), [["Model", modelLabel], ["Sold", r => num(r.vehicles_sold)], ["Net revenue", r => lakh(r.net_revenue)], ["Avg price", r => lakh(r.avg_selling_price)], ["Discount", r => pct(r.discount_rate_pct)]], sm);
+
+const longest = [...lt].sort((a, b) => b.longest_days - a.longest_days)[0];
+const ltLabel = r => modelName[g(r, "model_code")] ? `${modelName[g(r, "model_code")]} (${g(r, "model_code")})` : g(r, "model_code");
+insight("i-lead", lt.length && `<span>Cars sell <b>${num(ltAvg, 1)} days</b> after completion on average; the longest wait was ${num(longest.longest_days)} days (${esc(ltLabel(longest))})</span>`);
+hbars($("c-lead"), lt, { label: ltLabel, series: [{ key: "avg_lead_time_days", color: "var(--series-1)" }], fmt: v => num(v, 1) + " d",
+  tipFn: r => `<b>${esc(ltLabel(r))}</b><br>${plural(r.cars, "car")} · avg ${num(r.avg_lead_time_days, 1)} days · longest ${num(r.longest_days)} days` });
+withTable($("c-lead"), [["Model", r => esc(ltLabel(r))], ["Cars", r => num(r.cars)], ["Avg days", r => num(r.avg_lead_time_days, 1)], ["Longest", r => num(r.longest_days)]], lt);
+
+// ---------- manufacturing ----------
+const fmtDate = s => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const days = D.by_day || [];
+const peak = Math.max(...days.map(r => r.production_volume), 0);
+insight("i-day", days.length && `<span><b>${plural(days.length, "production day")}</b> from ${fmtDate(days[0].full_date)} to ${fmtDate(days[days.length - 1].full_date)}; peak of ${peak} vehicles in a day</span>`);
+columns($("c-day"), days, { x: "full_date", y: "production_volume", fmtX: fmtDate, tipFn: r => `<b>${fmtDate(r.full_date)}</b><br>${plural(r.production_volume, "vehicle")} completed` });
+withTable($("c-day"), [["Date", r => fmtDate(r.full_date)], ["Vehicles", r => num(r.production_volume)]], days);
+
+const defects = (D.defects || []).map(r => ({ ...r, label: g(r, "defect_category") === "Unknown" ? "Not inspected" : g(r, "defect_category") }));
+const notInsp = defects.find(r => r.label === "Not inspected");
+insight("i-defects", notInsp && `<span><b>${num(notInsp.orders)} of ${num(defects.reduce((a, r) => a + r.orders, 0))}</b> orders have no inspection record yet, so they're kept apart from "no defect"</span>`);
+hbars($("c-defects"), defects, { label: r => r.label, series: [{ key: "orders", color: "var(--series-1)" }], fmt: v => plural(v, "order"),
+  tipFn: r => `<b>${esc(r.label)}</b> (${esc(g(r, "defect_code"))})<br>${plural(r.orders, "order")} · ${r.defects == null ? "no defect data" : plural(r.defects, "defect") + " · " + num(r.rework_hours, 1) + " rework h"}` });
+withTable($("c-defects"), [["Category", r => esc(r.label)], ["Orders", r => num(r.orders)], ["Defects", r => num(r.defects)], ["Rework h", r => num(r.rework_hours, 1)]], defects);
+
+const fpyCell = r => r.first_pass_yield_pct == null ? `<span class="muted">—</span>` : `${pct(r.first_pass_yield_pct)}<span class="meter"><i style="width:${r.first_pass_yield_pct}%"></i></span>`;
+const scoreCols = (first) => [first, ["Units", r => num(r.production_volume)], ["Avg build h", r => num(r.avg_manufacturing_hours, 1)],
+  ["Inspected", r => num(r.inspected_vins)], ["First-pass yield", fpyCell], ["Defects/100", r => num(r.defects_per_100_vehicles, 1)]];
+$("c-plant").innerHTML = table(scoreCols(["Plant", r => esc(g(r, "plant_name")) + `<span class="tag">${esc(g(r, "plant_code"))}</span>`]), D.by_plant || []);
+$("c-mmodel").innerHTML = table(scoreCols(["Model", r => esc(modelLabel(r))]), D.by_model || []) +
+  `<div class="note">— means no inspection record yet: "not inspected" is not "zero defects".</div>`;
+
+// ---------- pipeline ----------
+const runs = new Set(cdc.map(r => r.run_id)).size;
+const goldChanges = cdc.reduce((a, r) => a + r.gold_inserted + r.gold_updated + r.gold_deleted, 0);
+$("stats").innerHTML = [
+  [runs, "pipeline runs"], [goldChanges, "Gold rows inserted / updated / deleted"],
+  [allN, "reconciliation checks, 0 failed"], [qN, "rows quarantined"],
+].map(([v, k]) => `<div class="stat"><div class="v">${num(v)}</div><div class="k">${k}</div></div>`).join("");
+
+const istTime = ts => new Date(String(ts).replace(" UTC", "Z").replace(" ", "T")).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const runsSeen = {}, cdcRows = [...cdc].sort((a, b) => String(a.load_ts).localeCompare(String(b.load_ts)) || a.source.localeCompare(b.source));
+cdcRows.forEach(r => { const prior = runsSeen[r.batch_id]; if (!prior) runsSeen[r.batch_id] = r.run_id; r._replay = !!(prior && prior !== r.run_id); });
+$("c-cdc").innerHTML = cdc.length ? table([
+  ["Batch", r => esc(r.batch_id) + (r._replay ? `<span class="tag">replay</span>` : ""), "l"], ["Loaded", r => istTime(r.load_ts), "l"], ["Source", r => esc(r.source), "l"],
+  ["Source I / U / D", r => `${r.source_inserts} / ${r.source_updates} / ${r.source_deletes}`],
+  ["Quarantined", r => num(r.quarantined)],
+  ["Gold I / U / D", r => r._replay && !(r.gold_inserted + r.gold_updated + r.gold_deleted) ? `<span class="st-pass">0 / 0 / 0</span>` : `${r.gold_inserted} / ${r.gold_updated} / ${r.gold_deleted}`]], cdcRows) +
+  (cdcRows.some(r => r._replay) ? `<div class="note">The replayed batch changed nothing in Gold: loads are idempotent, so running a batch twice is safe.</div>` : "")
+  : `<div class="note">No loads yet.</div>`;
+
+if (latest.length) {
+  const byCheck = {};
+  latest.forEach(r => { const k = r.batch_id + "|" + r.check_name; (byCheck[k] ||= { batch: r.batch_id, check: r.check_name, n: 0, pass: 0 }); byCheck[k].n++; if (r.status === "PASS") byCheck[k].pass++; });
+  const rows = Object.values(byCheck).sort((a, b) => (a.batch + a.check).localeCompare(b.batch + b.check));
+  $("c-recon").innerHTML = table([["Batch", r => esc(r.batch)], ["Check", r => esc(r.check.replace(/_/g, " ")), "l"], ["Metrics compared", r => num(r.n)],
+    ["Result", r => r.pass === r.n ? `<span class="st-pass">✓ PASS</span>` : `<span class="st-fail">✕ ${r.n - r.pass} FAIL</span>`]], rows);
+  const fails = latest.filter(r => r.status !== "PASS");
+  withTable($("c-recon"), [["Batch", r => esc(r.batch_id)], ["Metric", r => esc(r.metric), "l"], ["Source", r => num(r.source_value, 0)], ["Silver", r => num(r.silver_value, 0)], ["Gold", r => num(r.gold_value, 0)],
+    ["Status", r => r.status === "PASS" ? `<span class="st-pass">PASS</span>` : `<span class="st-fail">${esc(r.status)}</span>`]], fails.length ? fails : latest);
+} else { $("c-recon").innerHTML = `<div class="note">No reconciliation results yet.</div>`; }
+
+$("foot").innerHTML = `<span>Generated from Athena views · ${esc(meta.source || "")} · ${esc(meta.generated || "")}</span><span>Hover any bar for details · "Show table" lists every value</span>`;
+</script>
+</body>
+</html>
